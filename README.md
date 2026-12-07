@@ -18,6 +18,8 @@ Unofficial **browser port of [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30)*
 - ANC / transparency / adaptive modes, multipoint toggle, tap-control remapping, battery & firmware info
 - JP/EN UI, installable PWA with offline support, hex communication log for troubleshooting
 
+For local testing or static hosting, see the [English deployment guide](docs/deploy-other-platforms.en.md).
+
 ## なぜ Web Serial なのか（重要な前提）
 
 OpenSCQ30 は BLE ではなく **Bluetooth Classic の RFCOMM（SPP / ベンダー UUID）** で機器と通信します。
