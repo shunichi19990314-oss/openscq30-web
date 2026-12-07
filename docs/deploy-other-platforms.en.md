@@ -116,7 +116,7 @@ server {
     listen 443 ssl http2;
     server_name openscq30.example.com;
 
-    # Web Serial は HTTPS 必須。証明書は certbot 等で
+    # Web Serial requires HTTPS. Get a certificate with certbot or similar.
     ssl_certificate     /etc/letsencrypt/live/openscq30.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/openscq30.example.com/privkey.pem;
 
