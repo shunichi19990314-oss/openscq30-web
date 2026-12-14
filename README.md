@@ -18,7 +18,7 @@ Unofficial **browser port of [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30)*
 - ANC / transparency / adaptive modes, multipoint toggle, tap-control remapping, battery & firmware info
 - JP/EN UI, installable PWA with offline support, hex communication log for troubleshooting
 
-For local testing or static hosting, see the [English deployment guide](docs/deploy-other-platforms.en.md).
+See the English guides for [Render deployment](docs/deploy-render.en.md), [local testing and other hosting providers](docs/deploy-other-platforms.en.md), and the [Soundcore P30i protocol](docs/protocol.en.md).
 
 ## なぜ Web Serial なのか（重要な前提）
 
