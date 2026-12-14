@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest an improvement or a new device to support
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed solution
+      description: For new device support, include the model name/number and any protocol references you have.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

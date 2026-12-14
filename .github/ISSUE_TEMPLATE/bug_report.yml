@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a problem with OpenSCQ30 Web
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Chrome 138 on Android / Edge 130 on Windows 11
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Earbud firmware version (if known)
+      placeholder: "01.60"
+  - type: textarea
+    id: log
+    attributes:
+      label: Communication log / console errors
+      description: Paste relevant hex log lines or console errors if available. Remove anything private.

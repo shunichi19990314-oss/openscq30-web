@@ -1,0 +1,14 @@
+# Changelog
+
+All notable changes to OpenSCQ30 Web are documented here. Releases are published on [GitHub Releases](https://github.com/shunichi19990314-oss/openscq30-web/releases).
+
+## [1.1.0] - 2026-12-14
+
+- Complete English documentation set: Render deployment guide and Soundcore P30i protocol notes translated (thanks @Aaditya1305, #5), alongside the existing English hosting guide.
+- README restructured English-first with badges, feature overview, and browser-support table; Japanese documentation retained below.
+- Community health files added: CONTRIBUTING, CODE_OF_CONDUCT, SECURITY policy, issue and pull-request templates.
+- Roadmap issues opened for additional device support and protocol test coverage.
+
+## [1.0.0] - 2026-10-20
+
+- Publish-ready release: port chooser restricted to supported devices, hardened packet parser, redesigned UI, PWA/offline support, JP/EN interface.

@@ -1,24 +1,83 @@
 # OpenSCQ30 Web
 
+[![CI](https://github.com/shunichi19990314-oss/openscq30-web/actions/workflows/ci.yaml/badge.svg)](https://github.com/shunichi19990314-oss/openscq30-web/actions/workflows/ci.yaml)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/live%20demo-GitHub%20Pages-brightgreen.svg)](https://shunichi19990314-oss.github.io/openscq30-web/)
+[![Release](https://img.shields.io/github/v/release/shunichi19990314-oss/openscq30-web)](https://github.com/shunichi19990314-oss/openscq30-web/releases)
+
+**Configure your Soundcore P30i (A3959) earbuds from the browser — no install, no backend, nothing leaves your device.**
+
+OpenSCQ30 Web is an unofficial browser port of [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30), the open-source Soundcore configuration tool. The desktop app speaks Bluetooth Classic **RFCOMM**; this port speaks the same protocol through the **Web Serial API**, so the full settings UI runs in a web page. That makes it usable on ChromeOS, where the desktop app cannot run, and on any machine where you cannot install software.
+
+**▶ [Try the live demo](https://shunichi19990314-oss.github.io/openscq30-web/)** — pair the earbuds in your OS Bluetooth settings first, then connect from the page.
+
+## Features
+
+- **Sound modes**: ANC / transparency / standard, manual & adaptive ANC, wind-noise reduction
+- **Equalizer**: 22 presets + 8-band custom curve with DRC-aware packets, profile import/export in desktop-compatible JSON
+- **Controls**: remap single/double/triple tap and long-press per earbud
+- **Multipoint**: toggle dual connection and manage connected devices
+- **Device info**: battery per earbud, charging state, firmware, serial number
+- **Presets**: save and re-apply a full settings snapshot
+- **Hex communication log** for protocol troubleshooting
+- **Japanese / English UI**, installable **PWA** with offline support
+- **Private by design**: static files only, no server, no database, no telemetry — settings never leave the browser
+
+| Connect | Settings (dark) |
+| --- | --- |
+| ![connect](docs/screenshots/connect-dark.png) | ![device](docs/screenshots/device-dark.png) |
+
+| Light theme | Mobile | Communication log |
+| --- | --- | --- |
+| ![light](docs/screenshots/device-light.png) | ![mobile](docs/screenshots/device-mobile.png) | ![log](docs/screenshots/device-log.png) |
+
+## Browser support
+
+Web Serial is required for the RFCOMM connection (Web Bluetooth only covers BLE/GATT):
+
+| Environment | Works? |
+| --- | --- |
+| Chrome / Edge 117+ on Windows, macOS, Linux, ChromeOS | ✅ |
+| Chrome 138+ on Android | ✅ |
+| Safari, Firefox, iOS | ❌ (no Web Serial) |
+
+The page must be served over HTTPS (or `http://localhost`), and the earbuds must be paired in the OS Bluetooth settings first. Do not connect the official Soundcore app or desktop OpenSCQ30 at the same time.
+
+## Quick start
+
+```bash
+npm ci
+npm run dev        # http://localhost:5173
+npm test           # unit tests (vitest)
+npm run build      # production build into dist/
+```
+
+`http://localhost` counts as a secure context, so you can connect to real P30i hardware during local development without deploying.
+
+## Documentation
+
+- [Deploying to Render](docs/deploy-render.en.md) / [日本語](docs/deploy-render.md)
+- [Local testing & other static hosts](docs/deploy-other-platforms.en.md) / [日本語](docs/deploy-other-platforms.md)
+- [Soundcore P30i protocol notes](docs/protocol.en.md) / [日本語](docs/protocol.md)
+- [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md)
+
+## Project status
+
+Actively maintained. The maintainer reviews pull requests, triages issues, and manages releases; external contributions (including documentation translations) are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and the [open issues](https://github.com/shunichi19990314-oss/openscq30-web/issues) for good starting points. Roadmap items are tracked with the [`roadmap`](https://github.com/shunichi19990314-oss/openscq30-web/labels/roadmap) label.
+
+## License
+
+GPL-3.0-or-later, following upstream OpenSCQ30. This is an unofficial community port and is not affiliated with Anker/Soundcore.
+
+---
+
+## 日本語
+
 [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30) を **ブラウザで動くウェブアプリ**に移植したものです（非公式）。
 対象機種は **Soundcore P30i（型番 A3959）**。デスクトップ版と同じ RFCOMM プロトコルをブラウザから直接しゃべります。
 
 Render の**静的サイト（無料枠）**にそのままデプロイできます。サーバーもデータベースも不要で、
 設定値が外部に送信されることはありません（すべてブラウザ内完結）。
-
----
-## 🌐 English
-
-Unofficial **browser port of [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30)** - configure your **Soundcore P30i (A3959)** earbuds from the web. It speaks the same Bluetooth Classic **RFCOMM** protocol as the desktop app, but through the **Web Serial API**: no install, no backend, nothing leaves your browser.
-
-**Live demo: https://shunichi19990314-oss.github.io/openscq30-web/**
-(Chrome/Edge 117+ on desktop, Chrome 138+ on Android - pair the earbuds in OS Bluetooth settings first.)
-
-- 22 EQ presets + 8-band custom curve (DRC-aware packets), profiles import/export in desktop-compatible JSON
-- ANC / transparency / adaptive modes, multipoint toggle, tap-control remapping, battery & firmware info
-- JP/EN UI, installable PWA with offline support, hex communication log for troubleshooting
-
-See the English guides for [Render deployment](docs/deploy-render.en.md), [local testing and other hosting providers](docs/deploy-other-platforms.en.md), and the [Soundcore P30i protocol](docs/protocol.en.md).
 
 ## なぜ Web Serial なのか（重要な前提）
 
