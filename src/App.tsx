@@ -143,6 +143,16 @@ export function App() {
           <span>
             v{APP_VERSION} · GPL-3.0-or-later · OpenSCQ30 Web
           </span>
+          <a href="https://github.com/shunichi19990314-oss/openscq30-web" target="_blank" rel="noreferrer">
+            GitHub
+          </a>
+          <a
+            href="https://github.com/shunichi19990314-oss/openscq30-web/issues/8"
+            target="_blank"
+            rel="noreferrer"
+          >
+            feedback
+          </a>
           <a href="https://github.com/Oppzippy/OpenSCQ30" target="_blank" rel="noreferrer">
             upstream
           </a>
