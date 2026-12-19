@@ -17,7 +17,7 @@ type Dictionary = Record<string, string>;
 
 const en: Dictionary = {
   "app-title": "OpenSCQ30 Web",
-  "app-subtitle": "Soundcore P30i (A3959) settings in your browser",
+  "app-subtitle": "Earbud settings in your browser",
   "language": "Language",
 
   // categories
@@ -107,7 +107,7 @@ const en: Dictionary = {
   "play-pause": "Play / Pause",
 
   // equalizer presets
-  "soundcore-signature": "Soundcore Signature",
+  "soundcore-signature": "Default",
   acoustic: "Acoustic",
   "bass-booster": "Bass Booster",
   "bass-reducer": "Bass Reducer",
@@ -154,9 +154,9 @@ const en: Dictionary = {
   "log-filter-warn": "warn",
   "log-filter-error": "error",
   "chooser-pick-soundcore":
-    "Pick the Soundcore entry (Bluetooth RFCOMM) in the browser's chooser. If it is not listed, add its service UUID under Advanced.",
+    "Pick the earbuds entry (Bluetooth RFCOMM) in the browser's chooser. If it is not listed, add its service UUID under Advanced.",
   "do-not-share-connection":
-    "Do not connect at the same time as the desktop OpenSCQ30 or the official Soundcore app.",
+    "Do not connect at the same time as the desktop OpenSCQ30 or the official companion app.",
   "supported-browsers":
     "Supported: Chrome / Edge 117+ (Windows, macOS, Linux, ChromeOS) and Chrome 138+ (Android). Safari, Firefox and iOS have no Web Serial, so the app cannot reach the headphones there.",
   "default-uuids": "Allowed by default",
@@ -203,16 +203,16 @@ const en: Dictionary = {
   "insecure-context":
     "Web Serial needs a secure context. Open this page over HTTPS (or localhost).",
   "pair-first":
-    "Pair the headphones with your operating system's Bluetooth settings first, then press Connect and pick the Soundcore entry in the chooser.",
+    "Pair the headphones with your operating system's Bluetooth settings first, then press Connect and pick the earbuds entry in the chooser.",
   "advanced": "Advanced",
   "spp-compat": "Also offer devices that only expose the standard SPP service",
   "spp-compat-hint":
-    "Off by default: the chooser then only lists the P30i's Soundcore vendor service (plus any UUIDs added above), so printers, Arduinos and other Soundcore models stay hidden.",
+    "Off by default: the chooser then only lists the earbuds' vendor service (plus any UUIDs added above), so printers, Arduinos and other models stay hidden.",
   "chooser-lists": "Services shown in the chooser",
   "custom-service-uuids": "Extra Bluetooth service class IDs",
   "custom-service-uuids-hint":
     "One UUID per line. Needed if your device exposes a vendor RFCOMM service that is not listed by default.",
-  "show-all-vendor-uuids": "Allow every Soundcore vendor service UUID (slow chooser)",
+  "show-all-vendor-uuids": "Allow every vendor service UUID (slow chooser)",
   error: "Error",
   "error-connect": "Could not connect: {message}",
   "error-setting": "Could not apply the change: {message}",
@@ -224,7 +224,7 @@ const en: Dictionary = {
   "connection-serial": "Bluetooth RFCOMM (Web Serial)",
   about: "About this app",
   "about-body":
-    "An unofficial web port of OpenSCQ30 for the Soundcore P30i (A3959). It speaks the same RFCOMM protocol as the desktop app directly from the browser. Not affiliated with Anker or the OpenSCQ30 project.",
+    "An unofficial web port of OpenSCQ30 for supported earbuds. It speaks the same RFCOMM protocol as the desktop app directly from the browser. Not affiliated with the device manufacturer or the OpenSCQ30 project.",
   "upstream-link": "OpenSCQ30 upstream",
   "state-updated": "State updated from the device",
   "db": "{db} dB",
@@ -233,7 +233,7 @@ const en: Dictionary = {
 
 const ja: Dictionary = {
   "app-title": "OpenSCQ30 Web",
-  "app-subtitle": "ブラウザから Soundcore P30i (A3959) を設定する",
+  "app-subtitle": "ブラウザからイヤホンを設定する",
   language: "言語",
 
   // categories
@@ -370,9 +370,9 @@ const ja: Dictionary = {
   "log-filter-warn": "警告",
   "log-filter-error": "エラー",
   "chooser-pick-soundcore":
-    "ブラウザの一覧から Soundcore の項目（Bluetooth RFCOMM）を選ぶ。出ない場合は「詳細設定」でサービス UUID を追加する",
+    "ブラウザの一覧から対象のイヤホンの項目（Bluetooth RFCOMM）を選ぶ。出ない場合は「詳細設定」でサービス UUID を追加する",
   "do-not-share-connection":
-    "デスクトップ版 OpenSCQ30 や公式 Soundcore アプリとは同時に接続しない",
+    "デスクトップ版 OpenSCQ30 や公式アプリとは同時に接続しない",
   "supported-browsers":
     "対応: Chrome / Edge 117 以降（Windows・macOS・Linux・ChromeOS）、Chrome 138 以降（Android）。Safari・Firefox・iOS は Web Serial 未対応のため、これらの環境からはイヤホンに接続できません。",
   "default-uuids": "既定で許可される UUID",
@@ -419,16 +419,16 @@ const ja: Dictionary = {
   "insecure-context":
     "Web Serial はセキュアコンテキスト（HTTPS または localhost）でのみ利用できます。",
   "pair-first":
-    "先に OS の Bluetooth 設定でイヤホンをペアリングしてから、「接続」を押して表示される一覧から Soundcore の項目を選んでください。",
+    "先に OS の Bluetooth 設定でイヤホンをペアリングしてから、「接続」を押して表示される一覧から対象のイヤホンの項目を選んでください。",
   advanced: "詳細設定",
   "spp-compat": "標準 SPP サービス（00001101-…）だけを公開する機器も候補に含める",
   "spp-compat-hint":
-    "既定はオフです。オフのとき候補に出るのは P30i の Soundcore ベンダーサービス（と上の追加 UUID）だけで、プリンタや Arduino、他機種の SPP ポートは一覧に表示されません。",
+    "既定はオフです。オフのとき候補に出るのはイヤホンのベンダーサービス（と上の追加 UUID）だけで、プリンタや Arduino、他機種の SPP ポートは一覧に表示されません。",
   "chooser-lists": "候補に表示されるサービス",
   "custom-service-uuids": "追加の Bluetooth サービス UUID",
   "custom-service-uuids-hint":
     "1 行に 1 つずつ入力します。既定の一覧に出てこないベンダー RFCOMM サービスを使う機器の場合に必要です。",
-  "show-all-vendor-uuids": "Soundcore のベンダー UUID を全て許可する（選択ダイアログが遅くなります）",
+  "show-all-vendor-uuids": "ベンダー UUID を全て許可する（選択ダイアログが遅くなります）",
   error: "エラー",
   "error-connect": "接続できませんでした：{message}",
   "error-setting": "設定を適用できませんでした：{message}",
@@ -440,7 +440,7 @@ const ja: Dictionary = {
   "connection-serial": "Bluetooth RFCOMM（Web Serial）",
   about: "このアプリについて",
   "about-body":
-    "OpenSCQ30 を Soundcore P30i (A3959) 向けにウェブへ移植した非公式アプリです。デスクトップ版と同じ RFCOMM プロトコルをブラウザから直接話します。Anker ならびに OpenSCQ30 プロジェクトとは関係ありません。",
+    "OpenSCQ30 を対応イヤホン向けにウェブへ移植した非公式アプリです。デスクトップ版と同じ RFCOMM プロトコルをブラウザから直接話します。デバイスメーカーならびに OpenSCQ30 プロジェクトとは関係ありません。",
   "upstream-link": "OpenSCQ30 本家リポジトリ",
   "state-updated": "機器から状態を受信しました",
   db: "{db} dB",

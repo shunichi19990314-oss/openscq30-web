@@ -17,7 +17,7 @@ describe("connect screen", () => {
   it("renders the app shell", () => {
     const html = renderToStaticMarkup(<App />);
     expect(html).toContain("OpenSCQ30 Web");
-    expect(html).toContain("A3959");
+    expect(html).toContain("ブラウザからイヤホンを設定する");
     // The browser cannot talk to the headphones in Node, so a warning is expected.
     expect(html).toContain("Web Serial");
   });

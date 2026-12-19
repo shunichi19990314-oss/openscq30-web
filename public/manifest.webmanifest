@@ -1,7 +1,7 @@
 {
-  "name": "OpenSCQ30 Web — Soundcore P30i",
+  "name": "OpenSCQ30 Web",
   "short_name": "OpenSCQ30",
-  "description": "ブラウザから Soundcore P30i (A3959) を設定する非公式ウェブアプリ。Web Serial 経由で Bluetooth RFCOMM を直接扱います。",
+  "description": "ブラウザから イヤホンを設定する非公式ウェブアプリ。Web Serial 経由で Bluetooth RFCOMM を直接扱います。",
   "id": "/",
   "start_url": "/",
   "scope": "/",

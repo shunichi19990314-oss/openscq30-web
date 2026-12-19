@@ -5,9 +5,9 @@
 [![Live demo](https://img.shields.io/badge/live%20demo-GitHub%20Pages-brightgreen.svg)](https://shunichi19990314-oss.github.io/openscq30-web/)
 [![Release](https://img.shields.io/github/v/release/shunichi19990314-oss/openscq30-web)](https://github.com/shunichi19990314-oss/openscq30-web/releases)
 
-**Configure your Soundcore P30i (A3959) earbuds from the browser — no install, no backend, nothing leaves your device.**
+**Configure your earbuds from the browser — no install, no backend, nothing leaves your device.**
 
-OpenSCQ30 Web is an unofficial browser port of [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30), the open-source Soundcore configuration tool. The desktop app speaks Bluetooth Classic **RFCOMM**; this port speaks the same protocol through the **Web Serial API**, so the full settings UI runs in a web page. That makes it usable on ChromeOS, where the desktop app cannot run, and on any machine where you cannot install software.
+OpenSCQ30 Web is an unofficial browser port of [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30), the open-source earbud configuration tool. The desktop app speaks Bluetooth Classic **RFCOMM**; this port speaks the same protocol through the **Web Serial API**, so the full settings UI runs in a web page. That makes it usable on ChromeOS, where the desktop app cannot run, and on any machine where you cannot install software.
 
 **▶ [Try the live demo](https://shunichi19990314-oss.github.io/openscq30-web/)** — pair the earbuds in your OS Bluetooth settings first, then connect from the page.
 
@@ -41,7 +41,7 @@ Web Serial is required for the RFCOMM connection (Web Bluetooth only covers BLE/
 | Chrome 138+ on Android | ✅ |
 | Safari, Firefox, iOS | ❌ (no Web Serial) |
 
-The page must be served over HTTPS (or `http://localhost`), and the earbuds must be paired in the OS Bluetooth settings first. Do not connect the official Soundcore app or desktop OpenSCQ30 at the same time.
+The page must be served over HTTPS (or `http://localhost`), and the earbuds must be paired in the OS Bluetooth settings first. Do not connect the official companion app or desktop OpenSCQ30 at the same time.
 
 ## Quick start
 
@@ -52,13 +52,13 @@ npm test           # unit tests (vitest)
 npm run build      # production build into dist/
 ```
 
-`http://localhost` counts as a secure context, so you can connect to real P30i hardware during local development without deploying.
+`http://localhost` counts as a secure context, so you can connect to real hardware during local development without deploying.
 
 ## Documentation
 
 - [Deploying to Render](docs/deploy-render.en.md) / [日本語](docs/deploy-render.md)
 - [Local testing & other static hosts](docs/deploy-other-platforms.en.md) / [日本語](docs/deploy-other-platforms.md)
-- [Soundcore P30i protocol notes](docs/protocol.en.md) / [日本語](docs/protocol.md)
+- [Device protocol notes](docs/protocol.en.md) / [日本語](docs/protocol.md)
 - [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## Project status
@@ -67,14 +67,14 @@ Actively maintained. The maintainer reviews pull requests, triages issues, and m
 
 ## License
 
-GPL-3.0-or-later, following upstream OpenSCQ30. This is an unofficial community port and is not affiliated with Anker/Soundcore.
+GPL-3.0-or-later, following upstream OpenSCQ30. This is an unofficial community port and is not affiliated with the device manufacturer.
 
 ---
 
 ## 日本語
 
 [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30) を **ブラウザで動くウェブアプリ**に移植したものです（非公式）。
-対象機種は **Soundcore P30i（型番 A3959）**。デスクトップ版と同じ RFCOMM プロトコルをブラウザから直接しゃべります。
+対象機種は **対応イヤホン**。デスクトップ版と同じ RFCOMM プロトコルをブラウザから直接しゃべります。
 
 Render の**静的サイト（無料枠）**にそのままデプロイできます。サーバーもデータベースも不要で、
 設定値が外部に送信されることはありません（すべてブラウザ内完結）。
@@ -140,8 +140,8 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-`http://localhost` は secure context 扱いなので、**デプロイしなくても実機の P30i に接続できます**。
-OS でペアリングしてから「イヤホンに接続する」→ 一覧から Soundcore を選んでください。
+`http://localhost` は secure context 扱いなので、**デプロイしなくても実機に接続できます**。
+OS でペアリングしてから「イヤホンに接続する」→ 一覧から対象のイヤホンを選んでください。
 実機がない環境では接続画面までが表示され、ブラウザ要件のチェック結果がその場に出ます。
 
 > 開発者向け: 設定画面のデザイン確認用に、テストダブル（`tests/support/fakeDevice.ts`）を
@@ -150,16 +150,16 @@ OS でペアリングしてから「イヤホンに接続する」→ 一覧か�
 
 ## 実機に接続する
 
-1. OS の Bluetooth 設定で P30i をペアリングする
+1. OS の Bluetooth 設定でイヤホンをペアリングする
 2. 本アプリを開き「**イヤホンに接続する**」を押す
-3. ブラウザの選択ダイアログで Soundcore の項目（Bluetooth RFCOMM）を選ぶ
-4. デスクトップ版 OpenSCQ30 や公式 Soundcore アプリとは**同時に接続しない**
+3. ブラウザの選択ダイアログでイヤホンの項目（Bluetooth RFCOMM）を選ぶ
+4. デスクトップ版 OpenSCQ30 や公式アプリとは**同時に接続しない**
 
 選択ダイアログには**対応機器のサービスだけ**が表示されます。既定で候補になるのは
-P30i の Soundcore ベンダー RFCOMM サービス（`0cf12d31-fac3-4553-bd80-d6832e7b3959`）のみで、
+イヤホンのベンダー RFCOMM サービス（`0cf12d31-fac3-4553-bd80-d6832e7b3959`）のみで、
 USB シリアル変換アダプタやプリンタ、他機種の SPP ポートは一覧に出ません。
 
-一覧に Soundcore が出てこない場合:
+一覧に対象のイヤホンが出てこない場合:
 
 - Chrome / Edge の最新版であること（`chrome://version`）
 - HTTPS（または `localhost`）で開いていること
@@ -173,7 +173,7 @@ USB シリアル変換アダプタやプリンタ、他機種の SPP ポート�
 ## デプロイする
 
 **デプロイしなくても実機で試せます**: `http://localhost` は secure context 扱いなので、
-`npm run dev` → Chrome / Edge で `http://localhost:5173` を開けば、そのまま P30i に接続できます。
+`npm run dev` → Chrome / Edge で `http://localhost:5173` を開けば、そのままイヤホンに接続できます。
 
 公開する場合、本アプリは静的ファイルだけなので HTTPS で配信できる場所ならどこでも動きます。
 
@@ -219,7 +219,7 @@ BASE_PATH=/openscq30-web/ npm run build  # GitHub Pages のようなサブパス
 1. `npm ci && npm test && npm run build && npm run smoke` が全て green
 2. Render（または任意の HTTPS ホスト）にデプロイされ、`https://…` で開ける
 3. **Chrome / Edge** で開き、接続画面に「イヤホンに接続する」と要件チェック（緑 2 つ）が出る
-4. 実機を OS でペアリングし、「イヤホンに接続する」→ 候補に Soundcore が出る → 接続して
+4. 実機を OS でペアリングし、「イヤホンに接続する」→ 候補に対象のイヤホンが出る → 接続して
    バッテリー・シリアル・FW が表示される
 5. EQ を 1 バンド動かして「通信ログ」に `02 83` の送信と ACK が出る
 6. 端末を電源 OFF して、トースト「機器との接続が切れました。」が出ること
@@ -310,4 +310,4 @@ GPL-3.0-or-later（本家 OpenSCQ30 と同じ）。
 プロトコル実装は [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30)（Kyle Scheuing 氏、GPL-3.0-or-later）からの移植です。
 日本語ラベルは本家の `lib/i18n/ja` / `gui/i18n/ja` を利用し、未訳分を補完しています。
 
-本プロジェクトは Anker / Soundcore ならびに OpenSCQ30 プロジェクトとは関係ありません。
+本プロジェクトはデバイスメーカーならびに OpenSCQ30 プロジェクトとは関係ありません。

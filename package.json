@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.1.0",
   "type": "module",
-  "description": "Web port of OpenSCQ30 (Soundcore P30i / A3959) using the Web Serial API over Bluetooth RFCOMM",
+  "description": "Web port of OpenSCQ30 (supported earbuds) using the Web Serial API over Bluetooth RFCOMM",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/finalize-sw.mjs",
