@@ -128,7 +128,7 @@ export function DeviceScreen({
       <header className="card device-header">
         <div className="device-title">
           <span className={`status-dot${state.twsStatus.isConnected ? "" : " status-dot-off"}`} />
-          <h1>Soundcore P30i</h1>
+          <h1>{t("device-name")}</h1>
           <span className="chip">A3959</span>
           <span className="chip">
             <BluetoothIcon width={12} height={12} />

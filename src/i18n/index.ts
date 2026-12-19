@@ -18,6 +18,7 @@ type Dictionary = Record<string, string>;
 const en: Dictionary = {
   "app-title": "OpenSCQ30 Web",
   "app-subtitle": "Earbud settings in your browser",
+  "device-name": "Earbuds",
   "language": "Language",
 
   // categories
@@ -234,6 +235,7 @@ const en: Dictionary = {
 const ja: Dictionary = {
   "app-title": "OpenSCQ30 Web",
   "app-subtitle": "ブラウザからイヤホンを設定する",
+  "device-name": "イヤホン",
   language: "言語",
 
   // categories
