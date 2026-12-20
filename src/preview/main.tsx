@@ -63,6 +63,7 @@ function Preview() {
           <span className="brand">OpenSCQ30 Web — preview</span>
         </div>
         <DeviceScreen
+          appVersion="test"
           snapshot={snapshot}
           session={session}
           presetStore={presetStore}

@@ -117,6 +117,7 @@ export function App() {
 
         {connected ? (
           <DeviceScreen
+            appVersion={APP_VERSION}
             snapshot={snapshot}
             session={session}
             presetStore={presetStore}

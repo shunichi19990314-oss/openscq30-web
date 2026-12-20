@@ -196,6 +196,10 @@ const en: Dictionary = {
   "profile-name": "Profile name",
   "copy-to-clipboard": "Copy",
   copied: "Copied",
+  "copy-compatibility-report": "Copy compatibility report",
+  "compatibility-report-copied":
+    "Compatibility report copied. Paste it into the feedback issue (serial numbers are not included).",
+  "compatibility-report-copy-failed": "Could not copy the compatibility report.",
   "import-profiles": "Import",
   "log-title": "Communication log",
   "clear-log": "Clear",
@@ -413,6 +417,10 @@ const ja: Dictionary = {
   "profile-name": "プロファイル名",
   "copy-to-clipboard": "コピー",
   copied: "コピーしました",
+  "copy-compatibility-report": "互換性レポートをコピー",
+  "compatibility-report-copied":
+    "互換性レポートをコピーしました。フィードバックIssueに貼ってください（シリアル番号は含まれません）。",
+  "compatibility-report-copy-failed": "互換性レポートをコピーできませんでした。",
   "import-profiles": "インポート",
   "log-title": "通信ログ",
   "clear-log": "クリア",

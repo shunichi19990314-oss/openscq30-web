@@ -48,6 +48,7 @@ describe("device screen", () => {
     const html = renderToStaticMarkup(
       <AppContext.Provider value={{ session, t, language: "ja", setLanguage: () => {} }}>
         <DeviceScreen
+          appVersion="test"
           snapshot={snapshot}
           session={session}
           presetStore={presetStore}
@@ -87,6 +88,7 @@ describe("device screen", () => {
     const html = renderToStaticMarkup(
       <AppContext.Provider value={{ session, t, language: "en", setLanguage: () => {} }}>
         <DeviceScreen
+          appVersion="test"
           snapshot={session.getSnapshot()}
           session={session}
           presetStore={new QuickPresetStore()}
@@ -96,6 +98,7 @@ describe("device screen", () => {
     );
     expect(html).toContain("Sound Modes");
     expect(html).toContain("Wind Noise Suppression");
+    expect(html).toContain("Copy compatibility report");
     await session.disconnect();
   });
 });
@@ -108,6 +111,7 @@ describe("redesigned widgets", () => {
     const html = renderToStaticMarkup(
       <AppContext.Provider value={{ session, t, language, setLanguage: () => {} }}>
         <DeviceScreen
+          appVersion="test"
           snapshot={session.getSnapshot()}
           session={session}
           presetStore={new QuickPresetStore()}

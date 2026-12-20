@@ -6,7 +6,12 @@ import type { Session, SessionSnapshot } from "../session/session";
 import type { QuickPresetStore } from "../session/storage";
 import type { A3959SettingId } from "../devices/a3959/controller";
 import { BATTERY_MAX_LEVEL } from "../devices/a3959/controller";
-import { dualFirmwareVersionLeft, firmwareVersionToString } from "../lib/structures/common";
+import {
+  dualFirmwareVersionLeft,
+  dualFirmwareVersionRight,
+  firmwareVersionToString,
+} from "../lib/structures/common";
+import { buildCompatibilityReport } from "../lib/compatibilityReport";
 import { useApp } from "./context";
 import { SettingControl } from "./controls";
 import { ButtonGrid, InfoGrid, SwitchCardList } from "./groups";
@@ -65,17 +70,19 @@ const DEFAULT_OPEN: Record<CategoryId, boolean> = {
 };
 
 export function DeviceScreen({
+  appVersion,
   snapshot,
   session,
   presetStore,
   onDisconnect,
 }: {
+  appVersion: string;
   snapshot: SessionSnapshot;
   session: Session;
   presetStore: QuickPresetStore;
   onDisconnect: () => void;
 }) {
-  const { t } = useApp();
+  const { t, language } = useApp();
   const state = snapshot.state;
   const toasts = useToasts(snapshot.error, snapshot.notice);
   const logToggleRef = useRef<HTMLButtonElement | null>(null);
@@ -120,7 +127,27 @@ export function DeviceScreen({
   if (!state) return null;
 
   const firmware = dualFirmwareVersionLeft(state.dualFirmwareVersion);
+  const firmwareRight = dualFirmwareVersionRight(state.dualFirmwareVersion);
   const disabled = snapshot.busy || snapshot.status !== "connected";
+
+  const copyCompatibilityReport = async () => {
+    const report = buildCompatibilityReport({
+      appVersion,
+      userAgent: navigator.userAgent,
+      platform: navigator.platform,
+      language,
+      deviceModel: "A3959",
+      firmwareLeft: firmware ? firmwareVersionToString(firmware) : null,
+      firmwareRight: firmwareRight ? firmwareVersionToString(firmwareRight) : null,
+      twsConnected: state.twsStatus.isConnected,
+    });
+    try {
+      await navigator.clipboard.writeText(report);
+      toasts.push(t("compatibility-report-copied"), "ok");
+    } catch {
+      toasts.push(t("compatibility-report-copy-failed"), "error");
+    }
+  };
   const connectedDevices = state.dualConnections.devices.filter((device) => device.isConnected).length;
 
   return (
@@ -180,6 +207,14 @@ export function DeviceScreen({
             >
               <TerminalIcon width={15} height={15} />
               {t("log-title")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => void copyCompatibilityReport()}
+            >
+              <CopyIcon width={15} height={15} />
+              {t("copy-compatibility-report")}
             </button>
             <button type="button" className="btn btn-danger" onClick={onDisconnect}>
               <PowerIcon width={15} height={15} />
