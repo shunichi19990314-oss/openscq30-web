@@ -128,10 +128,15 @@ export class PacketIo {
     }
   }
 
-  private waitForResponse(command: Command, timeoutMs: number): Promise<Packet> {
+  private waitForResponse(
+    command: Command,
+    timeoutMs: number,
+  ): { promise: Promise<Packet>; cancel: () => void } {
     const key = commandKey(command);
-    return new Promise<Packet>((resolve, reject) => {
-      const entry: PendingRequest = {
+    let entry!: PendingRequest;
+    let timer!: ReturnType<typeof setTimeout>;
+    const promise = new Promise<Packet>((resolve, reject) => {
+      entry = {
         resolve: (packet: Packet) => {
           clearTimeout(timer);
           resolve(packet);
@@ -141,7 +146,7 @@ export class PacketIo {
           reject(error);
         },
       };
-      const timer = setTimeout(() => {
+      timer = setTimeout(() => {
         this.removeWaiter(key, entry);
         reject(new DeviceError(`timed out after ${timeoutMs}ms`, "timeout"));
       }, timeoutMs);
@@ -150,6 +155,16 @@ export class PacketIo {
       queue.push(entry);
       this.pending.set(key, queue);
     });
+    return {
+      promise,
+      // Withdraw the waiter without settling it: used when the request could not even be
+      // written, so a stale waiter must not consume the response to a later request (and
+      // its timeout must not surface as an unhandled rejection).
+      cancel: () => {
+        clearTimeout(timer);
+        this.removeWaiter(key, entry);
+      },
+    };
   }
 
   private removeWaiter(key: string, entry: PendingRequest): void {
@@ -194,13 +209,14 @@ export class PacketIo {
         try {
           await this.writeBytes(bytes);
         } catch (error) {
+          response.cancel();
           throw new DeviceError(
             `write error: ${error instanceof Error ? error.message : String(error)}`,
             "write",
           );
         }
         try {
-          return await response;
+          return await response.promise;
         } catch (error) {
           // A rejection caused by close() must not trigger another write attempt.
           if (this.closed) throw error;
@@ -231,11 +247,19 @@ export class PacketIo {
       for (let i = 0; i < limit; i++) {
         const response = this.waitForResponse(packet.command, timeoutMs);
         if (i === 0) {
-          await this.writeBytes(bytes);
+          try {
+            await this.writeBytes(bytes);
+          } catch (error) {
+            response.cancel();
+            throw new DeviceError(
+              `write error: ${error instanceof Error ? error.message : String(error)}`,
+              "write",
+            );
+          }
         }
         let received: Packet;
         try {
-          received = await response;
+          received = await response.promise;
         } catch (error) {
           if (this.closed) throw error;
           // Timed out waiting for another packet: that is how the transfer ends.
@@ -250,6 +274,7 @@ export class PacketIo {
   /** `PacketIOController::send_without_response` */
   async sendWithoutResponse(packet: Packet): Promise<void> {
     return this.enqueueWrite(async () => {
+      if (this.closed) throw new DeviceError("connection closed", "disconnected");
       const bytes = encodePacket("outbound", packet, this.checksumKind);
       await this.writeBytes(bytes);
     });

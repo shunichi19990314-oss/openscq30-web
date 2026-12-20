@@ -2,6 +2,10 @@
 
 All notable changes to OpenSCQ30 Web are documented here. Releases are published on [GitHub Releases](https://github.com/shunichi19990314-oss/openscq30-web/releases).
 
+## [Unreleased]
+
+- Fixed packet IO error handling: a request whose write failed no longer leaves a stale response waiter that could consume the next request's response, and sends after close are rejected instead of being written to a closed connection.
+
 ## [1.1.0] - 2026-12-14
 
 - Complete English documentation set: Render deployment guide and device protocol notes translated (thanks @Aaditya1305, #5), alongside the existing English hosting guide.

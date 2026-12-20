@@ -130,6 +130,39 @@ describe("PacketIo", () => {
     await io.close();
   });
 
+  it("does not let a failed write's waiter consume the next response", async () => {
+    class FlakyConnection extends StubConnection {
+      private failuresLeft = 1;
+      override async write(data: Uint8Array): Promise<void> {
+        if (this.failuresLeft > 0) {
+          this.failuresLeft -= 1;
+          throw new Error("write failed");
+        }
+        return super.write(data);
+      }
+    }
+    const connection = new FlakyConnection();
+    // One attempt only: if the dead waiter stayed queued it would swallow the ACK
+    // below and this request would time out instead of resolving.
+    const io = new PacketIo(connection, "suffix", { retries: 1, baseTimeoutMs: 100 });
+    await expect(io.sendWithResponse(createPacket([0x06, 0x81], [1]))).rejects.toThrow(
+      /write error/,
+    );
+    const response = await io.sendWithResponse(createPacket([0x06, 0x81], [2]));
+    expect(response.command).toEqual([0x06, 0x81]);
+    await io.close();
+  });
+
+  it("rejects sends without response after close instead of writing", async () => {
+    const connection = new StubConnection();
+    const io = new PacketIo(connection);
+    await io.close();
+    await expect(io.sendWithoutResponse(createPacket([0x06, 0x81], [1]))).rejects.toThrow(
+      /connection closed/,
+    );
+    expect(connection.sent).toHaveLength(0);
+  });
+
   it("collects multi responses until the callback stops it", async () => {
     const devicePacket = (total: number, index: number): ReturnType<typeof createPacket> =>
       createPacket([0x0b, 0x01], [total, index]);
