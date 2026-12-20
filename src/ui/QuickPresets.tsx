@@ -2,7 +2,10 @@ import { useState } from "react";
 
 import type { SettingDescriptor, SettingValue } from "../lib/settings";
 import type { QuickPresetStore } from "../session/storage";
-import { PRESETTABLE_SETTING_IDS, settingToValue } from "../session/session";
+import {
+  captureQuickPresetValues,
+  normalizeQuickPresetValues,
+} from "../session/session";
 import { useApp } from "./context";
 import { useQuickPresets } from "./useQuickPresets";
 import { PlusIcon } from "./icons";
@@ -28,18 +31,8 @@ export function QuickPresets({
   const [name, setName] = useState("");
   const [applying, setApplying] = useState<string | null>(null);
 
-  const capture = (): Array<{ id: string; value: SettingValue }> => {
-    const captured: Array<{ id: string; value: SettingValue }> = [];
-    for (const descriptor of descriptors) {
-      if (!PRESETTABLE_SETTING_IDS.includes(descriptor.id)) continue;
-      const value = settingToValue(descriptor);
-      if (!value) continue;
-      // A null select means "custom" or "disabled"; capturing it would undo the user's intent.
-      if (value.type === "string" && value.value === null) continue;
-      captured.push({ id: descriptor.id, value });
-    }
-    return captured;
-  };
+  const capture = (): Array<{ id: string; value: SettingValue }> =>
+    captureQuickPresetValues(descriptors);
 
   return (
     <section className="card">
@@ -108,7 +101,11 @@ export function QuickPresets({
                   setApplying(preset.id);
                   try {
                     await onApply(
-                      preset.values.map((entry) => [entry.id, entry.value] as [string, SettingValue]),
+                      // Normalize on apply too, so presets saved before the capture fix (built-in
+                      // preset plus band values) do not switch the equalizer to custom.
+                      normalizeQuickPresetValues(preset.values).map(
+                        (entry) => [entry.id, entry.value] as [string, SettingValue],
+                      ),
                     );
                   } finally {
                     setApplying(null);

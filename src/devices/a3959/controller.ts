@@ -669,11 +669,16 @@ export class A3959Controller {
 
   /** Applies several setting changes as one batch, like `set_setting_values`. */
   async setValues(values: Array<[A3959SettingId, SettingValue]>): Promise<void> {
+    // Keep the state the batch was computed from. Device notifications can update `this.state`
+    // while a batch is waiting for ACKs; modifiers compare against this baseline to tell apart
+    // "the batch wants this changed" from "the device changed it on its own", and must not undo
+    // the latter.
+    const baseline: A3959State = cloneState(this.state);
     const target: A3959State = cloneState(this.state);
     for (const [id, value] of values) {
       this.applySettingValue(target, id, value);
     }
-    await this.moveToState(target);
+    await this.moveToState(baseline, target);
   }
 
   private applySettingValue(target: A3959State, id: A3959SettingId, value: SettingValue): void {
@@ -874,14 +879,15 @@ export class A3959Controller {
   /* ------------------------------------------------------- state modifiers --- */
 
   /** Runs each state modifier in the order openscq30-lib registers them. */
-  private async moveToState(target: A3959State): Promise<void> {
-    await this.modifySoundModes(target);
-    await this.modifyEqualizer(target);
-    await this.modifyButtonConfiguration(target);
-    await this.modifyAmbientSoundModeCycle(target);
+  private async moveToState(baseline: A3959State, target: A3959State): Promise<void> {
+    await this.modifySoundModes(baseline, target);
+    await this.modifyEqualizer(baseline, target);
+    await this.modifyButtonConfiguration(baseline, target);
+    await this.modifyAmbientSoundModeCycle(baseline, target);
     await this.modifyResetButtonConfiguration(target);
-    await this.modifyDualConnections(target);
+    await this.modifyDualConnections(baseline, target);
     await this.modifyFlag(
+      baseline.surroundSound,
       target.surroundSound,
       packets.SET_SURROUND_SOUND,
       (state) => state.surroundSound,
@@ -889,8 +895,9 @@ export class A3959Controller {
         state.surroundSound = value;
       },
     );
-    await this.modifyAutoPowerOff(target);
+    await this.modifyAutoPowerOff(baseline, target);
     await this.modifyFlag(
+      baseline.touchTone,
       target.touchTone,
       packets.SET_TOUCH_TONE,
       (state) => state.touchTone,
@@ -899,6 +906,7 @@ export class A3959Controller {
       },
     );
     await this.modifyFlag(
+      baseline.lowBatteryPrompt,
       target.lowBatteryPrompt,
       packets.SET_LOW_BATTERY_PROMPT,
       (state) => state.lowBatteryPrompt,
@@ -907,6 +915,7 @@ export class A3959Controller {
       },
     );
     await this.modifyFlag(
+      baseline.gamingMode,
       target.gamingMode,
       packets.SET_GAMING_MODE,
       (state) => state.gamingMode,
@@ -916,7 +925,8 @@ export class A3959Controller {
     );
   }
 
-  private async modifySoundModes(target: A3959State): Promise<void> {
+  private async modifySoundModes(baseline: A3959State, target: A3959State): Promise<void> {
+    if (a3959SoundModesEqual(baseline.soundModes, target.soundModes)) return;
     if (a3959SoundModesEqual(this.state.soundModes, target.soundModes)) return;
     const path = planSoundModesMigration(this.state.soundModes, target.soundModes);
     for (const step of path) {
@@ -925,7 +935,12 @@ export class A3959Controller {
     }
   }
 
-  private async modifyEqualizer(target: A3959State): Promise<void> {
+  private async modifyEqualizer(baseline: A3959State, target: A3959State): Promise<void> {
+    if (
+      equalizerConfigurationsEqual(baseline.equalizerConfiguration, target.equalizerConfiguration)
+    ) {
+      return;
+    }
     if (
       equalizerConfigurationsEqual(this.state.equalizerConfiguration, target.equalizerConfiguration)
     ) {
@@ -935,14 +950,19 @@ export class A3959Controller {
     this.setState({ ...this.state, equalizerConfiguration: target.equalizerConfiguration });
   }
 
-  private async modifyButtonConfiguration(target: A3959State): Promise<void> {
+  private async modifyButtonConfiguration(
+    baseline: A3959State,
+    target: A3959State,
+  ): Promise<void> {
     // While a reset is pending, do not immediately put the buttons back as they were.
     if (target.buttonResetPending) return;
-    if (buttonStatusCollectionEqual(this.state.buttonConfiguration, target.buttonConfiguration)) {
+    if (buttonStatusCollectionEqual(baseline.buttonConfiguration, target.buttonConfiguration)) {
       return;
     }
     for (let index = 0; index < target.buttonConfiguration.length; index++) {
       const targetStatus = target.buttonConfiguration[index];
+      // Only buttons the batch actually changed; a notification may have changed the rest.
+      if (buttonStatusEqual(baseline.buttonConfiguration[index], targetStatus)) continue;
       if (buttonStatusEqual(this.state.buttonConfiguration[index], targetStatus)) continue;
       const currentStatus = this.state.buttonConfiguration[index];
 
@@ -981,8 +1001,14 @@ export class A3959Controller {
     }
   }
 
-  private async modifyAmbientSoundModeCycle(target: A3959State): Promise<void> {
+  private async modifyAmbientSoundModeCycle(
+    baseline: A3959State,
+    target: A3959State,
+  ): Promise<void> {
     if (target.buttonResetPending) return;
+    if (ambientSoundModeCycleEqual(baseline.ambientSoundModeCycle, target.ambientSoundModeCycle)) {
+      return;
+    }
     if (ambientSoundModeCycleEqual(this.state.ambientSoundModeCycle, target.ambientSoundModeCycle)) {
       return;
     }
@@ -1002,10 +1028,15 @@ export class A3959Controller {
     this.setState({ ...applyA3959StateUpdate(this.state, update), buttonResetPending: false });
   }
 
-  private async modifyDualConnections(target: A3959State): Promise<void> {
+  private async modifyDualConnections(baseline: A3959State, target: A3959State): Promise<void> {
     const targetConnections = target.dualConnections;
+    // Nothing in this section was part of the batch; leave device-reported changes alone.
+    if (JSON.stringify(baseline.dualConnections) === JSON.stringify(targetConnections)) return;
 
-    if (this.state.dualConnections.isEnabled !== targetConnections.isEnabled) {
+    if (
+      baseline.dualConnections.isEnabled !== targetConnections.isEnabled &&
+      this.state.dualConnections.isEnabled !== targetConnections.isEnabled
+    ) {
       await this.send(packets.setDualConnectionsEnabledPacket(targetConnections.isEnabled));
       this.setState({
         ...this.state,
@@ -1020,6 +1051,10 @@ export class A3959Controller {
       const forgotten = this.state.dualConnections.devices.filter(
         (device) =>
           !device.isConnected &&
+          // Only devices the batch removed, not ones a notification added meanwhile.
+          baseline.dualConnections.devices.some(
+            (candidate) => candidate.macAddress === device.macAddress,
+          ) &&
           !targetConnections.devices.some(
             (candidate) => candidate.macAddress === device.macAddress,
           ),
@@ -1044,11 +1079,25 @@ export class A3959Controller {
     }
 
     const currentDevices = this.state.dualConnections.devices;
+    const batchChangedConnection = (macAddress: string): boolean => {
+      const before = baseline.dualConnections.devices.find(
+        (candidate) => candidate.macAddress === macAddress,
+      );
+      const after = targetConnections.devices.find(
+        (candidate) => candidate.macAddress === macAddress,
+      );
+      return before !== undefined && after !== undefined && before.isConnected !== after.isConnected;
+    };
     for (const device of currentDevices) {
       const targetDevice = targetConnections.devices.find(
         (candidate) => candidate.macAddress === device.macAddress,
       );
-      if (targetDevice && device.isConnected && !targetDevice.isConnected) {
+      if (
+        targetDevice &&
+        batchChangedConnection(device.macAddress) &&
+        device.isConnected &&
+        !targetDevice.isConnected
+      ) {
         await this.options.packetIo.sendWithoutResponse(
           packets.dualConnectionsDisconnectPacket(device.macAddress),
         );
@@ -1058,7 +1107,12 @@ export class A3959Controller {
       const targetDevice = targetConnections.devices.find(
         (candidate) => candidate.macAddress === device.macAddress,
       );
-      if (targetDevice && !device.isConnected && targetDevice.isConnected) {
+      if (
+        targetDevice &&
+        batchChangedConnection(device.macAddress) &&
+        !device.isConnected &&
+        targetDevice.isConnected
+      ) {
         await this.options.packetIo.sendWithoutResponse(
           packets.dualConnectionsConnectPacket(device.macAddress),
         );
@@ -1066,7 +1120,13 @@ export class A3959Controller {
     }
   }
 
-  private async modifyAutoPowerOff(target: A3959State): Promise<void> {
+  private async modifyAutoPowerOff(baseline: A3959State, target: A3959State): Promise<void> {
+    if (
+      baseline.autoPowerOff.isEnabled === target.autoPowerOff.isEnabled &&
+      baseline.autoPowerOff.durationIndex === target.autoPowerOff.durationIndex
+    ) {
+      return;
+    }
     const current = this.state.autoPowerOff;
     if (
       current.isEnabled === target.autoPowerOff.isEnabled &&
@@ -1080,12 +1140,14 @@ export class A3959Controller {
 
   /** `FlagStateModifier::move_to_state`: skips flags the device does not have (value null). */
   private async modifyFlag(
+    baselineValue: boolean | null,
     targetValue: boolean | null,
     command: Command,
     read: (state: A3959State) => boolean | null,
     assign: (state: A3959State, value: boolean) => void,
   ): Promise<void> {
     if (targetValue === null) return;
+    if (baselineValue === targetValue) return;
     if (read(this.state) === targetValue) return;
     await this.send(packets.setFlagPacket(command, targetValue));
     const state = { ...this.state };

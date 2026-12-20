@@ -172,6 +172,8 @@ export async function openPort(port: SerialPort, baudRate = 9600): Promise<WebSe
   let closed = false;
   let writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  let readLoopDone: Promise<void> | null = null;
+  let cleanupPromise: Promise<void> | null = null;
 
   const onSerialDisconnect = (event: Event): void => {
     if ((event as Event & { port?: SerialPort }).port === port) {
@@ -179,10 +181,46 @@ export async function openPort(port: SerialPort, baudRate = 9600): Promise<WebSe
     }
   };
 
+  /**
+   * Releases the writer, reader and port exactly once, however the connection ended. This must
+   * run on unexpected disconnects too: leaving the streams locked makes the same port impossible
+   * to reopen, so reconnecting after the headphones power off would fail.
+   */
+  const cleanup = (): Promise<void> => {
+    cleanupPromise ??= (async () => {
+      navigator.serial.removeEventListener("disconnect", onSerialDisconnect);
+      try {
+        await writer?.close();
+      } catch {
+        // ignore
+      }
+      try {
+        writer?.releaseLock();
+      } catch {
+        // ignore
+      }
+      writer = null;
+      try {
+        await reader?.cancel();
+      } catch {
+        // ignore
+      }
+      // The read loop releases the reader lock in its finally block; the port cannot close
+      // while its streams are still locked.
+      await readLoopDone?.catch(() => undefined);
+      try {
+        await port.close();
+      } catch {
+        // ignore
+      }
+    })();
+    return cleanupPromise;
+  };
+
   const handleClosed = (reason?: unknown): void => {
     if (closed) return;
     closed = true;
-    navigator.serial.removeEventListener("disconnect", onSerialDisconnect);
+    void cleanup();
     disconnectHandler?.(reason);
   };
 
@@ -224,7 +262,7 @@ export async function openPort(port: SerialPort, baudRate = 9600): Promise<WebSe
     }
   };
 
-  void readLoop();
+  readLoopDone = readLoop();
 
   const connection: WebSerialConnection = {
     port,
@@ -248,26 +286,8 @@ export async function openPort(port: SerialPort, baudRate = 9600): Promise<WebSe
       if (closed) handler("already disconnected");
     },
     async close(): Promise<void> {
-      if (closed) return;
       closed = true;
-      navigator.serial.removeEventListener("disconnect", onSerialDisconnect);
-      try {
-        await writer?.close();
-      } catch {
-        // ignore
-      }
-      writer?.releaseLock();
-      writer = null;
-      try {
-        await reader?.cancel();
-      } catch {
-        // ignore
-      }
-      try {
-        await port.close();
-      } catch {
-        // ignore
-      }
+      await cleanup();
     },
   };
 

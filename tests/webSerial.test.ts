@@ -156,6 +156,22 @@ describe("openPort", () => {
     await connection.close();
   });
 
+  it("releases the writer and port after an unexpected disconnect", async () => {
+    const port = new FakeSerialPort();
+    const connection = await openPort(port as unknown as SerialPort);
+    await connection.write(Uint8Array.from([1]));
+    expect(port.writable.locked).toBe(true);
+    // The device goes away: the readable stream ends without close() being called first.
+    (port as unknown as { controller: ReadableStreamDefaultController<Uint8Array> }).controller.close();
+    await settle(50);
+    // Everything must be released so the same port can be reopened on reconnect.
+    expect(port.closed).toBe(true);
+    expect(port.writable.locked).toBe(false);
+    expect(port.readable.locked).toBe(false);
+    // close() after the fact is a no-op that still resolves.
+    await connection.close();
+  });
+
   it("labels bluetooth and usb ports", () => {
     const bluetooth = new FakeSerialPort({
       bluetoothServiceClassId: "0cf12d31-fac3-4553-bd80-d6832e7b3959",

@@ -128,40 +128,54 @@ export class PacketIo {
     }
   }
 
-  private waitForResponse(
-    command: Command,
-    timeoutMs: number,
-  ): { promise: Promise<Packet>; cancel: () => void } {
+  private waitForResponse(command: Command): {
+    promise: Promise<Packet>;
+    cancel: () => void;
+    armTimeout: (timeoutMs: number) => void;
+  } {
     const key = commandKey(command);
     let entry!: PendingRequest;
-    let timer!: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let settled = false;
+    const clearTimer = (): void => {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    };
     const promise = new Promise<Packet>((resolve, reject) => {
       entry = {
         resolve: (packet: Packet) => {
-          clearTimeout(timer);
+          settled = true;
+          clearTimer();
           resolve(packet);
         },
         reject: (error: unknown) => {
-          clearTimeout(timer);
+          settled = true;
+          clearTimer();
           reject(error);
         },
       };
-      timer = setTimeout(() => {
-        this.removeWaiter(key, entry);
-        reject(new DeviceError(`timed out after ${timeoutMs}ms`, "timeout"));
-      }, timeoutMs);
-
       const queue = this.pending.get(key) ?? [];
       queue.push(entry);
       this.pending.set(key, queue);
     });
     return {
       promise,
+      // The timeout is armed separately, after the request has actually been written (or, for a
+      // multi response, when this waiter's turn comes). Arming it up front would let a slow write
+      // reject the promise before anyone is awaiting it, surfacing as an unhandled rejection.
+      armTimeout: (timeoutMs: number) => {
+        if (settled || timer !== null) return;
+        timer = setTimeout(() => {
+          this.removeWaiter(key, entry);
+          entry.reject(new DeviceError(`timed out after ${timeoutMs}ms`, "timeout"));
+        }, timeoutMs);
+      },
       // Withdraw the waiter without settling it: used when the request could not even be
       // written, so a stale waiter must not consume the response to a later request (and
       // its timeout must not surface as an unhandled rejection).
       cancel: () => {
-        clearTimeout(timer);
+        settled = true;
+        clearTimer();
         this.removeWaiter(key, entry);
       },
     };
@@ -205,7 +219,7 @@ export class PacketIo {
       for (let attempt = 1; attempt <= retries; attempt++) {
         if (this.closed) throw new DeviceError("connection closed", "disconnected");
         const timeoutMs = baseTimeoutMs * attempt;
-        const response = this.waitForResponse(packet.command, timeoutMs);
+        const response = this.waitForResponse(packet.command);
         try {
           await this.writeBytes(bytes);
         } catch (error) {
@@ -215,6 +229,7 @@ export class PacketIo {
             "write",
           );
         }
+        response.armTimeout(timeoutMs);
         try {
           return await response.promise;
         } catch (error) {
@@ -244,28 +259,46 @@ export class PacketIo {
       const timeoutMs = this.options.multiResponseTimeoutMs ?? 2000;
       const bytes = encodePacket("outbound", packet, this.checksumKind);
 
+      // Register every waiter before writing: several responses can arrive in a single chunk,
+      // and dispatch is synchronous, so a waiter registered only after the previous response was
+      // consumed would miss the packets that were already in that chunk (they would fall through
+      // to the unsolicited handlers, which may not even be registered yet during connect).
+      const waiters = Array.from({ length: limit }, () => this.waitForResponse(packet.command));
+      const cancelFrom = (index: number): void => {
+        for (let i = index; i < waiters.length; i++) waiters[i].cancel();
+      };
+      try {
+        await this.writeBytes(bytes);
+      } catch (error) {
+        cancelFrom(0);
+        throw new DeviceError(
+          `write error: ${error instanceof Error ? error.message : String(error)}`,
+          "write",
+        );
+      }
       for (let i = 0; i < limit; i++) {
-        const response = this.waitForResponse(packet.command, timeoutMs);
-        if (i === 0) {
-          try {
-            await this.writeBytes(bytes);
-          } catch (error) {
-            response.cancel();
-            throw new DeviceError(
-              `write error: ${error instanceof Error ? error.message : String(error)}`,
-              "write",
-            );
-          }
-        }
+        const response = waiters[i];
+        response.armTimeout(timeoutMs);
         let received: Packet;
         try {
           received = await response.promise;
         } catch (error) {
+          cancelFrom(i + 1);
           if (this.closed) throw error;
           // Timed out waiting for another packet: that is how the transfer ends.
           return;
         }
-        if (!onReceive(received)) return;
+        let keepGoing: boolean;
+        try {
+          keepGoing = onReceive(received);
+        } catch (error) {
+          cancelFrom(i + 1);
+          throw error;
+        }
+        if (!keepGoing) {
+          cancelFrom(i + 1);
+          return;
+        }
       }
       this.log("warn", `multi response limit reached: ${limit}`);
     });

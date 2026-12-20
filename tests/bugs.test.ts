@@ -5,8 +5,15 @@
 import { describe, expect, it } from "vitest";
 
 import { PacketIo } from "../src/lib/packetIo";
-import { createPacket, encodePacket, takePacket } from "../src/lib/packet";
+import { createPacket, encodePacket, takePacket, type Packet } from "../src/lib/packet";
 import { StubConnection } from "./support/stub";
+import type { TransportConnection } from "../src/transport/transport";
+import {
+  Session,
+  captureQuickPresetValues,
+  normalizeQuickPresetValues,
+} from "../src/session/session";
+import type { SettingDescriptor } from "../src/lib/settings";
 import { A3959Controller, type CustomProfileStore } from "../src/devices/a3959/controller";
 import { FakeA3959Device } from "./support/fakeDevice";
 import { migrationValue } from "../src/lib/migration";
@@ -251,6 +258,210 @@ describe("controller parity", () => {
     await settle();
     await controller.refresh();
     expect(controller.getState().dualConnections.devices).toEqual([]);
+    await controller.close();
+    await io.close();
+  });
+});
+
+describe("multi response in a single chunk", () => {
+  it("collects every response that arrives in one chunk", async () => {
+    // The device answers a multi response request with several packets; they can share one
+    // RFCOMM chunk. Waiters must all be registered before dispatch starts, or every packet
+    // after the first falls through to the unsolicited handlers and is lost.
+    const command: [number, number] = [0x01, 0x0d];
+    const replies = [1, 2, 3].map((index) => createPacket(command, Uint8Array.of(index)));
+    let readHandler: ((data: Uint8Array) => void) | null = null;
+    const connection: TransportConnection = {
+      name: "chunky",
+      write: async () => {
+        const chunk = new Uint8Array(
+          replies.flatMap((packet) => Array.from(encodePacket("inbound", packet))),
+        );
+        readHandler?.(chunk);
+      },
+      setReadHandler: (handler) => {
+        readHandler = handler;
+      },
+      setDisconnectHandler: () => undefined,
+      close: async () => undefined,
+    };
+    const io = new PacketIo(connection, "suffix", { multiResponseTimeoutMs: 200 });
+    const received: number[] = [];
+    await io.sendWithMultiResponse(
+      createPacket(command),
+      (packet: Packet) => {
+        received.push(packet.body[0]);
+        return received.length < 3;
+      },
+      10,
+    );
+    expect(received).toEqual([1, 2, 3]);
+    await io.close();
+  });
+});
+
+describe("slow writes", () => {
+  it("does not reject the response promise before it is awaited", async () => {
+    // The response timeout must start after the write completes. If it starts before, a write
+    // slower than the timeout rejects a promise nobody is awaiting yet (unhandled rejection),
+    // and the retry then waits for a response that may already have arrived.
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      let readHandler: ((data: Uint8Array) => void) | null = null;
+      const connection: TransportConnection = {
+        name: "slow",
+        write: async (data) => {
+          await settle(150);
+          const result = takePacket("outbound", data);
+          if (result.kind === "packet") {
+            readHandler?.(encodePacket("inbound", createPacket(result.packet.command)));
+          }
+        },
+        setReadHandler: (handler) => {
+          readHandler = handler;
+        },
+        setDisconnectHandler: () => undefined,
+        close: async () => undefined,
+      };
+      const io = new PacketIo(connection, "suffix", { baseTimeoutMs: 50, retries: 1 });
+      const response = await withTimeout(
+        io.sendWithResponse(createPacket([0x01, 0x01])),
+        1000,
+        "slow write response",
+      );
+      expect(response.command).toEqual([0x01, 0x01]);
+      await settle(50);
+      expect(unhandled).toEqual([]);
+      await io.close();
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+});
+
+describe("quick preset capture", () => {
+  const descriptor = (
+    id: string,
+    setting: SettingDescriptor["setting"],
+  ): SettingDescriptor => ({ id, category: "equalizer", setting });
+
+  it("keeps a built-in equalizer preset without the band values", () => {
+    const captured = captureQuickPresetValues([
+      descriptor("presetEqualizerProfile", {
+        kind: "select",
+        select: { options: [{ value: "Rock", label: "Rock" }], value: "Rock" },
+      }),
+      descriptor("volumeAdjustments", {
+        kind: "equalizer",
+        bandHz: [100],
+        min: -6,
+        max: 6,
+        fractionDigits: 1,
+        value: [10],
+        readOnly: false,
+      }),
+    ]);
+    // Applying the bands after the preset would switch the device to the custom preset.
+    expect(captured).toEqual([
+      { id: "presetEqualizerProfile", value: { type: "string", value: "Rock" } },
+    ]);
+  });
+
+  it("keeps the band values when the equalizer is custom", () => {
+    const captured = captureQuickPresetValues([
+      descriptor("presetEqualizerProfile", {
+        kind: "select",
+        select: { options: [{ value: "Rock", label: "Rock" }], value: null },
+      }),
+      descriptor("volumeAdjustments", {
+        kind: "equalizer",
+        bandHz: [100],
+        min: -6,
+        max: 6,
+        fractionDigits: 1,
+        value: [10],
+        readOnly: false,
+      }),
+    ]);
+    expect(captured).toEqual([
+      { id: "volumeAdjustments", value: { type: "numbers", value: [10] } },
+    ]);
+  });
+
+  it("captures a disabled button so it can be restored", () => {
+    const captured = captureQuickPresetValues([
+      descriptor("leftSinglePress", {
+        kind: "optionalSelect",
+        select: { options: [{ value: "VolumeUp", label: "Volume up" }], value: null },
+      }),
+    ]);
+    expect(captured).toEqual([
+      { id: "leftSinglePress", value: { type: "string", value: null } },
+    ]);
+  });
+
+  it("normalizes presets saved before the capture fix", () => {
+    const normalized = normalizeQuickPresetValues([
+      { id: "presetEqualizerProfile", value: { type: "string", value: "Rock" } },
+      { id: "volumeAdjustments", value: { type: "numbers", value: [10] } },
+      { id: "touchTone", value: { type: "bool", value: true } },
+    ]);
+    expect(normalized.map((entry) => entry.id)).toEqual(["presetEqualizerProfile", "touchTone"]);
+  });
+});
+
+describe("connect errors", () => {
+  it("records a port-open failure in the session snapshot", async () => {
+    const session = new Session({
+      profiles: memoryProfileStore(),
+      t: (key, params) => `${key}:${params?.message ?? ""}`,
+    });
+    const port = {
+      open: async () => {
+        throw new Error("port is busy");
+      },
+      getInfo: () => ({}),
+    } as unknown as SerialPort;
+    await expect(session.connectToPort(port)).rejects.toThrow("port is busy");
+    const snapshot = session.getSnapshot();
+    expect(snapshot.status).toBe("error");
+    expect(snapshot.error).toContain("port is busy");
+  });
+});
+
+describe("device notifications during a setting change", () => {
+  it("does not undo a change the device reported while waiting for an ACK", async () => {
+    const device = new FakeA3959Device({ latencyMs: 50 });
+    const io = new PacketIo(device);
+    const controller = await A3959Controller.connect({
+      packetIo: io,
+      profiles: memoryProfileStore(),
+      t: (key) => key,
+    });
+    expect(controller.getState().gamingMode).toBe(false);
+    device.received.length = 0;
+
+    // Change surround sound; while its ACK is in flight, the device reports gaming mode on
+    // (e.g. toggled from a button). The batch did not touch gaming mode, so it must not send
+    // a command turning it back off.
+    const pending = controller.setValue("surroundSound", { type: "bool", value: true });
+    // After the fake device's post-write state push (30ms), before the ACK (50ms).
+    await settle(40);
+    device.mutate((state) => {
+      state.gamingMode = true;
+    });
+    await pending;
+    await settle(80);
+
+    expect(controller.getState().gamingMode).toBe(true);
+    const gamingCommands = device.received.filter(
+      (packet) => packet.command[0] === 0x01 && packet.command[1] === 0x87,
+    );
+    expect(gamingCommands).toHaveLength(0);
     await controller.close();
     await io.close();
   });

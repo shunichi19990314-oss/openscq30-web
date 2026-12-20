@@ -94,6 +94,48 @@ export function settingToValue(descriptor: SettingDescriptor): SettingValue | nu
   }
 }
 
+export interface QuickPresetValue {
+  id: string;
+  value: SettingValue;
+}
+
+/**
+ * Drops entries that would fight each other when applied as one batch. A built-in equalizer
+ * preset and the raw band values describe the same state, but applying the bands after the preset
+ * switches the device to the custom preset, so the bands only belong in the preset when no
+ * built-in preset is selected (i.e. the current equalizer really is custom).
+ */
+export function normalizeQuickPresetValues(values: QuickPresetValue[]): QuickPresetValue[] {
+  const preset = values.find((entry) => entry.id === "presetEqualizerProfile");
+  const hasBuiltInPreset =
+    preset !== undefined && preset.value.type === "string" && preset.value.value !== null;
+  if (!hasBuiltInPreset) return values;
+  return values.filter((entry) => entry.id !== "volumeAdjustments");
+}
+
+/** Captures the presettable settings from the current descriptors for a quick preset. */
+export function captureQuickPresetValues(descriptors: SettingDescriptor[]): QuickPresetValue[] {
+  const captured: QuickPresetValue[] = [];
+  for (const descriptor of descriptors) {
+    if (!PRESETTABLE_SETTING_IDS.includes(descriptor.id)) continue;
+    const value = settingToValue(descriptor);
+    if (!value) continue;
+    // A null select means "custom" for the equalizer profiles, which the band values already
+    // capture; storing it would switch the device to custom on apply. For optional selects
+    // (button actions) null is the real "disabled" value and must be kept, or a disabled
+    // button could never be restored.
+    if (
+      value.type === "string" &&
+      value.value === null &&
+      descriptor.setting.kind !== "optionalSelect"
+    ) {
+      continue;
+    }
+    captured.push({ id: descriptor.id, value });
+  }
+  return normalizeQuickPresetValues(captured);
+}
+
 export interface SessionOptions {
   profiles: CustomProfileStore;
   t: Translator;
@@ -160,22 +202,48 @@ export class Session {
 
   /** Opens the browser's port chooser and connects. Must be called from a user gesture. */
   async connectSerial(options: ConnectSerialOptions = {}): Promise<void> {
-    const port = await requestPort({
-      customUuids: options.customUuids,
-      includeSpp: options.includeSpp,
-    });
+    let port: SerialPort;
+    try {
+      port = await requestPort({
+        customUuids: options.customUuids,
+        includeSpp: options.includeSpp,
+      });
+    } catch (error) {
+      // Dismissing the chooser is not an error worth showing; anything else is.
+      if (!isChooserCancellation(error)) this.recordConnectError(error);
+      throw error;
+    }
     await this.connectToPort(port);
   }
 
   /** Connects to an already granted port (no chooser). */
   async connectToPort(port: SerialPort): Promise<void> {
-    const connection = await openPort(port);
+    let connection: TransportConnection & { name: string };
+    try {
+      connection = await openPort(port);
+    } catch (error) {
+      // Opening can fail before `start` runs (port busy, device gone); record it here or the
+      // connect action looks like it did nothing.
+      this.recordConnectError(error);
+      throw error;
+    }
     try {
       await this.connectWith(connection, connection.name);
     } catch (error) {
       await connection.close().catch(() => undefined);
       throw error;
     }
+  }
+
+  private recordConnectError(error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    this.log("error", message);
+    this.update({
+      status: "error",
+      error: this.options.t("error-connect", { message }),
+      state: null,
+      settings: [],
+    });
   }
 
   /**
@@ -249,17 +317,10 @@ export class Session {
       });
       this.log("info", this.options.t("state-updated"));
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.log("error", message);
       await packetIo.close();
       this.packetIo = null;
       this.connection = null;
-      this.update({
-        status: "error",
-        error: this.options.t("error-connect", { message }),
-        state: null,
-        settings: [],
-      });
+      this.recordConnectError(error);
       throw error;
     }
   }
@@ -360,6 +421,13 @@ export class Session {
     }
   }
 
+}
+
+/** True when the user simply dismissed the port chooser (or an abort signal fired). */
+function isChooserCancellation(error: unknown): boolean {
+  return (
+    error instanceof Error && (error.name === "NotFoundError" || error.name === "AbortError")
+  );
 }
 
 function describePacket(direction: "tx" | "rx", bytes: Uint8Array): string {
