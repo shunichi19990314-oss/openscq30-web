@@ -191,3 +191,5 @@ Custom profiles use the same JSON import and export format as the desktop app.
 ## 8. Capturing a device log
 
 Open the app's **Communication Log** to inspect sent and received packets in hex. If the app fails to connect to an unfamiliar firmware version, capture the hex, especially the `01 01` response, when preparing an upstream issue. Upstream also provides `docs/capture-bluetooth-logs.md` and a Wireshark plugin.
+
+Before posting a capture publicly, sanitize it: the `01 05` packet contains your serial number, and the `0b xx` dual-connection packets contain MAC addresses and device names. `sanitizeCapture` in `src/lib/captureSanitizer.ts` re-encodes each well-formed packet with those fields replaced by placeholders (and a fresh checksum, so it still parses), drops any bytes that are not part of a packet, and `parseHexCapture` accepts the hex shapes logs produce. Sanitized captures can also be turned into parser fixtures under `tests/fixtures/`.

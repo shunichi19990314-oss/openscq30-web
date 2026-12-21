@@ -7,6 +7,7 @@ All notable changes to OpenSCQ30 Web are documented here. Releases are published
 - Fixed packet IO error handling: a request whose write failed no longer leaves a stale response waiter that could consume the next request's response, and sends after close are rejected instead of being written to a closed connection.
 - Added sanitized malformed-packet fixtures and a deterministic mutation sweep for the packet framing parser, covering truncated packets, bad checksums, implausible lengths, unknown commands, and trailing bytes (#7).
 - Added a "Copy compatibility report" button on the device screen that copies a paste-ready report (app version, firmware, browser/OS) for the feedback issue, without serial numbers or MAC addresses (#8).
+- Added a packet-capture sanitizer (`src/lib/captureSanitizer.ts`): re-encodes well-formed packets with the serial number, dual-connection MAC addresses and device names replaced by placeholders (checksums recomputed, so captures still parse), drops non-packet bytes, and parses log-style hex — so real-device captures can be shared publicly and turned into fixtures (#7).
 
 ## [1.1.0] - 2026-12-14
 
