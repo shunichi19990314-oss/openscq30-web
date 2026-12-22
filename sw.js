@@ -10,7 +10,7 @@
  * activates a fresh cache and deletes the old ones.
  */
 
-const CACHE = "openscq30-web-ffc4c4affc";
+const CACHE = "openscq30-web-6d9438256e";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
