@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ParseError, concatBytes, encodeUtf8, toHex } from "../src/lib/bytes";
 import {
+  buildSanitizedLogCapture,
   formatSanitizedCapture,
   parseHexCapture,
   sanitizeCapture,
@@ -136,5 +137,43 @@ describe("parseHexCapture", () => {
     expect(() => parseHexCapture("08 ee\nzz")).toThrow(ParseError);
     expect(() => parseHexCapture("08 ee\nzz")).toThrow(/line 2/);
     expect(() => parseHexCapture("08e")).toThrow(/invalid hex token/);
+  });
+});
+
+describe("buildSanitizedLogCapture", () => {
+  it("keeps only tx/rx packet hex, redacts identifiers, and round-trips", () => {
+    const macPacket = encodePacket(
+      "outbound",
+      createPacket([0x0b, 0x82], [0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff]),
+    );
+    const capture = buildSanitizedLogCapture([
+      { level: "info", detail: `connected to ${MAC}` },
+      { level: "tx", detail: toHex(macPacket) },
+      { level: "rx", detail: toHex(serialPacket()) },
+      { level: "error", detail: SERIAL },
+      { level: "rx" },
+      { level: "tx", detail: "not hex at all" },
+    ]);
+
+    expect(capture.packetCount).toBe(2);
+    expect(capture.redactionCount).toBe(2);
+    expect(capture.droppedBytes).toBe(0);
+    expect(capture.text).toContain("# tx");
+    expect(capture.text).toContain("# rx");
+    expect(capture.text).not.toContain(toHex(encodeUtf8(SERIAL)));
+    expect(capture.text).not.toContain("aa bb cc dd ee ff");
+    expect(capture.text).not.toContain(MAC);
+
+    // The pasted text parses back into exactly the sanitized packets.
+    const reparsed = sanitizeCapture(parseHexCapture(capture.text));
+    expect(reparsed.packets).toHaveLength(2);
+    expect(reparsed.droppedBytes).toBe(0);
+  });
+
+  it("returns a header-only capture when the log has no packets", () => {
+    const capture = buildSanitizedLogCapture([{ level: "info", detail: "hello" }]);
+    expect(capture.packetCount).toBe(0);
+    expect(capture.redactionCount).toBe(0);
+    expect(capture.text).not.toContain("hello");
   });
 });

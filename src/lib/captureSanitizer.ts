@@ -176,6 +176,61 @@ export function parseHexCapture(text: string): Uint8Array {
   return Uint8Array.from(bytes);
 }
 
+/** A communication-log entry, as produced by the session layer. */
+export interface LogCaptureEntry {
+  readonly level: string;
+  readonly detail?: string;
+}
+
+export interface SanitizedLogCapture {
+  /** Paste-ready text; `#` comment lines mark direction and redactions. */
+  readonly text: string;
+  readonly packetCount: number;
+  /** Number of identifying fields replaced across all packets. */
+  readonly redactionCount: number;
+  readonly droppedBytes: number;
+}
+
+/**
+ * Builds a shareable capture from communication-log entries: only `tx`/`rx`
+ * entries carrying packet hex are kept, each packet is sanitized, and the
+ * result round-trips through {@link parseHexCapture} (direction markers are
+ * `#` comments). Non-packet log lines never reach the output, so free-form
+ * messages cannot leak identifiers either.
+ */
+export function buildSanitizedLogCapture(
+  entries: readonly LogCaptureEntry[],
+): SanitizedLogCapture {
+  const lines = [
+    "# openscq30-web sanitized capture: serial number, MAC addresses and device names redacted",
+  ];
+  let packetCount = 0;
+  let redactionCount = 0;
+  let droppedBytes = 0;
+
+  for (const entry of entries) {
+    if ((entry.level !== "tx" && entry.level !== "rx") || !entry.detail) continue;
+    let raw: Uint8Array;
+    try {
+      raw = parseHexCapture(entry.detail);
+    } catch {
+      continue; // Not packet hex; never copy unparsed text through.
+    }
+    const sanitized = sanitizeCapture(raw);
+    droppedBytes += sanitized.droppedBytes;
+    for (const packet of sanitized.packets) {
+      lines.push(`# ${entry.level}`, toHex(packet.bytes));
+      packetCount++;
+      redactionCount += packet.redactions.length;
+    }
+  }
+
+  if (droppedBytes > 0) {
+    lines.push(`# dropped ${droppedBytes} byte(s) that were not part of a packet`);
+  }
+  return { text: lines.join("\n"), packetCount, redactionCount, droppedBytes };
+}
+
 /** One packet per line, space-separated hex, ready to paste into an issue. */
 export function formatSanitizedCapture(capture: SanitizedCapture): string {
   const lines = capture.packets.map((packet) => toHex(packet.bytes));

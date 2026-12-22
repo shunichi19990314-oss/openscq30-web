@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { buildSanitizedLogCapture } from "../lib/captureSanitizer";
 import type { LogEntry, LogLevel } from "../session/session";
 import { useApp } from "./context";
 
@@ -23,6 +24,26 @@ export function LogDrawer({
 }) {
   const { t } = useApp();
   const [filter, setFilter] = useState<LogLevel | "all">("all");
+  const [copyStatus, setCopyStatus] = useState<string | null>(null);
+
+  const hasPackets = logs.some(
+    (entry) => (entry.level === "tx" || entry.level === "rx") && entry.detail,
+  );
+
+  const copySanitizedCapture = async () => {
+    const capture = buildSanitizedLogCapture(logs);
+    try {
+      await navigator.clipboard.writeText(capture.text);
+      setCopyStatus(
+        t("sanitized-capture-copied", {
+          packets: capture.packetCount,
+          redactions: capture.redactionCount,
+        }),
+      );
+    } catch {
+      setCopyStatus(t("sanitized-capture-copy-failed"));
+    }
+  };
   const closeRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -70,6 +91,14 @@ export function LogDrawer({
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          disabled={!hasPackets}
+          onClick={() => void copySanitizedCapture()}
+        >
+          {t("copy-sanitized-capture")}
+        </button>
         <button type="button" className="btn btn-ghost" onClick={onClear}>
           {t("clear-log")}
         </button>
@@ -79,6 +108,11 @@ export function LogDrawer({
           </svg>
         </button>
       </div>
+      {copyStatus ? (
+        <p className="hint" role="status">
+          {copyStatus}
+        </p>
+      ) : null}
       <div className="log-entries">
         {visible.length === 0 ? <p className="hint">—</p> : null}
         {visible.map((entry) => (

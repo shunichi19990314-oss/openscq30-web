@@ -4,6 +4,8 @@ All notable changes to OpenSCQ30 Web are documented here. Releases are published
 
 ## [Unreleased]
 
+- Added a "Copy sanitized capture" button to the communication log: it copies only the tx/rx packets with the serial number, MAC addresses and device names redacted (direction marked with `# tx` / `# rx` comments), so a real-device capture can be pasted straight into a public issue (#7).
+
 - Fixed packet IO error handling: a request whose write failed no longer leaves a stale response waiter that could consume the next request's response, and sends after close are rejected instead of being written to a closed connection.
 - Added sanitized malformed-packet fixtures and a deterministic mutation sweep for the packet framing parser, covering truncated packets, bad checksums, implausible lengths, unknown commands, and trailing bytes (#7).
 - Added a "Copy compatibility report" button on the device screen that copies a paste-ready report (app version, firmware, browser/OS) for the feedback issue, without serial numbers or MAC addresses (#8).

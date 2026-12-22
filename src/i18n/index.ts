@@ -203,6 +203,10 @@ const en: Dictionary = {
   "import-profiles": "Import",
   "log-title": "Communication log",
   "clear-log": "Clear",
+  "copy-sanitized-capture": "Copy sanitized capture",
+  "sanitized-capture-copied":
+    "Sanitized capture copied ({packets} packet(s), {redactions} identifying field(s) redacted). Safe to paste into a public issue.",
+  "sanitized-capture-copy-failed": "Could not copy the sanitized capture.",
   "browser-unsupported":
     "This browser cannot talk to the headphones. Web Serial with Bluetooth RFCOMM support is required: Chrome or Edge 117+ on desktop, or Chrome 138+ on Android.",
   "insecure-context":
@@ -424,6 +428,10 @@ const ja: Dictionary = {
   "import-profiles": "インポート",
   "log-title": "通信ログ",
   "clear-log": "クリア",
+  "copy-sanitized-capture": "匿名化キャプチャをコピー",
+  "sanitized-capture-copied":
+    "匿名化キャプチャをコピーしました（{packets}パケット、識別情報{redactions}件を置換）。公開Issueに貼って大丈夫です。",
+  "sanitized-capture-copy-failed": "匿名化キャプチャをコピーできませんでした。",
   "browser-unsupported":
     "このブラウザからはイヤホンに接続できません。Bluetooth RFCOMM に対応した Web Serial が必要です（デスクトップの Chrome / Edge 117 以降、または Android の Chrome 138 以降）。",
   "insecure-context":
