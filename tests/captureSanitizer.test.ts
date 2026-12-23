@@ -12,6 +12,7 @@ import {
   dualConnectionsDeviceBytes,
   macAddressFromBytes,
   parseDualConnectionsDevice,
+  parseDualFirmwareVersion,
   parseSerialNumber,
 } from "../src/lib/structures/common";
 import { ByteReader } from "../src/lib/bytes";
@@ -20,9 +21,20 @@ const SERIAL = "A1B2C3D4E5F6G7H8";
 const MAC = "aa:bb:cc:dd:ee:ff";
 
 function serialPacket(): Uint8Array {
-  // [dual firmware: left 1.2, right 3.4][serial]
-  const body = concatBytes([[1, 2, 3, 4], encodeUtf8(SERIAL)]);
+  // [dual firmware: "01.64" per side, 5 ASCII bytes each][serial]
+  const body = concatBytes([encodeUtf8("01.6401.64"), encodeUtf8(SERIAL)]);
   return encodePacket("inbound", createPacket([0x01, 0x05], body));
+}
+
+function stateUpdatePacket(): Uint8Array {
+  // 91-byte A3959 state update body; the serial number sits at offset 16,
+  // after TWS status (2), battery (4) and dual firmware (10).
+  const body = new Uint8Array(91);
+  body.set([1, 1, 8, 7, 0, 0], 0);
+  body.set(encodeUtf8("01.6401.64"), 6);
+  body.set(encodeUtf8(SERIAL), 16);
+  body.set([0, 0, 120, 120, 120, 120, 120, 120, 120, 120, 120, 0], 32);
+  return encodePacket("inbound", createPacket([0x01, 0x01], body));
 }
 
 describe("sanitizeCapture (issue #7)", () => {
@@ -37,8 +49,44 @@ describe("sanitizeCapture (issue #7)", () => {
     expect(reparsed.kind).toBe("packet");
     if (reparsed.kind !== "packet") return;
     const reader = new ByteReader(reparsed.packet.body);
-    expect([reader.u8(), reader.u8(), reader.u8(), reader.u8()]).toEqual([1, 2, 3, 4]);
+    expect(parseDualFirmwareVersion(reader)).toEqual({
+      kind: "both",
+      left: { major: 1, minor: 64 },
+      right: { major: 1, minor: 64 },
+    });
     expect(parseSerialNumber(reader)).toBe("0000000000000000");
+    // No fragment of the original serial may survive, including its tail.
+    expect(toHex(packets[0].bytes)).not.toContain(toHex(encodeUtf8(SERIAL.slice(-6))));
+  });
+
+  it("redacts the serial number inside a state update, keeping every other byte", () => {
+    const raw = stateUpdatePacket();
+    const { packets, droppedBytes } = sanitizeCapture(raw);
+    expect(droppedBytes).toBe(0);
+    expect(packets).toHaveLength(1);
+    expect(packets[0].redactions).toEqual(["serial number"]);
+    expect(toHex(packets[0].bytes)).not.toContain(toHex(encodeUtf8(SERIAL)));
+    expect(toHex(packets[0].bytes)).not.toContain(toHex(encodeUtf8(SERIAL.slice(-6))));
+
+    const reparsed = takePacket("inbound", packets[0].bytes);
+    expect(reparsed.kind).toBe("packet");
+    if (reparsed.kind !== "packet") return;
+    const original = takePacket("inbound", raw);
+    if (original.kind !== "packet") return;
+    // Only the 16 serial bytes at offset 16 change; the rest is byte-identical,
+    // so the sanitized state update still parses as the same device state.
+    expect(reparsed.packet.body).toHaveLength(91);
+    expect(reparsed.packet.body.subarray(0, 16)).toEqual(original.packet.body.subarray(0, 16));
+    expect(reparsed.packet.body.subarray(32)).toEqual(original.packet.body.subarray(32));
+    const reader = new ByteReader(reparsed.packet.body.subarray(16));
+    expect(parseSerialNumber(reader)).toBe("0000000000000000");
+  });
+
+  it("does not redact the outbound request-state packet", () => {
+    const raw = encodePacket("outbound", createPacket([0x01, 0x01]));
+    const { packets } = sanitizeCapture(raw);
+    expect(packets[0].redactions).toEqual([]);
+    expect(packets[0].bytes).toEqual(raw);
   });
 
   it("zeroes MAC addresses in dual-connection commands", () => {

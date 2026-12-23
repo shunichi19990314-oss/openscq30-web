@@ -8,8 +8,12 @@
  * with identifying fields replaced by fixed placeholders and a fresh
  * checksum, so the result still parses exactly like the original:
  *
+ * - `01 01` (state update): the 16-byte serial number at body offset 16
+ *   (after TWS status, battery and the 10 dual-firmware bytes) becomes
+ *   `0000000000000000`; every other field is kept.
  * - `01 05` (serial number and firmware): the 16-byte serial number after
- *   the 4 firmware bytes becomes `0000000000000000`; firmware is kept.
+ *   the 10 dual-firmware bytes (5 ASCII bytes per side) becomes
+ *   `0000000000000000`; firmware is kept.
  * - `0b 81` / `0b 82` / `0b 83` (dual-connection disconnect/connect/forget):
  *   the 6-byte MAC address becomes `00:00:00:00:00:00`.
  * - `0b 01` (dual-connection device list): every entry's MAC address is
@@ -49,11 +53,27 @@ export interface SanitizedCapture {
   readonly droppedBytes: number;
 }
 
-const FIRMWARE_BYTES = 4;
+const DUAL_FIRMWARE_BYTES = 10;
+/** Serial number offset in the A3959 state update body (see docs/protocol.en.md). */
+const STATE_UPDATE_SERIAL_OFFSET = 16;
 const MAC_BYTES = 6;
 
 function isCommand(command: Command, a: number, b: number): boolean {
   return command[0] === a && command[1] === b;
+}
+
+/**
+ * Overwrites the serial number at `offset` with the all-zero placeholder.
+ * A body that ends inside the serial field is redacted up to its end rather
+ * than leaking the partial serial. Returns whether anything was replaced.
+ */
+function redactSerialNumber(body: Uint8Array, offset: number): boolean {
+  const start = Math.min(offset, body.length);
+  const end = Math.min(offset + SERIAL_NUMBER_LENGTH, body.length);
+  for (let i = start; i < end; i++) {
+    body[i] = defaultSerialNumber.charCodeAt(i - offset);
+  }
+  return end > start;
 }
 
 /** Replaces identifying fields in a packet body, in place on a copy. */
@@ -64,14 +84,16 @@ function redactBody(
   const body = new Uint8Array(packet.body);
   const redactions: string[] = [];
 
-  if (direction === "inbound" && isCommand(packet.command, 0x01, 0x05)) {
-    // [dual firmware (4 bytes)][serial number (16 bytes)]...
-    const start = Math.min(FIRMWARE_BYTES, body.length);
-    const end = Math.min(FIRMWARE_BYTES + SERIAL_NUMBER_LENGTH, body.length);
-    for (let i = start; i < end; i++) {
-      body[i] = defaultSerialNumber.charCodeAt(i - FIRMWARE_BYTES);
+  if (direction === "inbound" && isCommand(packet.command, 0x01, 0x01)) {
+    // State update: [tws (2)][battery (4)][dual firmware (10)][serial (16)]...
+    if (redactSerialNumber(body, STATE_UPDATE_SERIAL_OFFSET)) {
+      redactions.push("serial number");
     }
-    if (end > start) redactions.push("serial number");
+  } else if (direction === "inbound" && isCommand(packet.command, 0x01, 0x05)) {
+    // [dual firmware (10 bytes)][serial number (16 bytes)]...
+    if (redactSerialNumber(body, DUAL_FIRMWARE_BYTES)) {
+      redactions.push("serial number");
+    }
   } else if (
     direction === "outbound" &&
     packet.command[0] === 0x0b &&

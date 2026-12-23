@@ -218,7 +218,7 @@ DRC は 8×8 の係数行列を使った補正で、`src/lib/structures/equalize
 本家リポジトリの issue に貼ると解析が進みます（本家には
 `docs/capture-bluetooth-logs.md` と Wireshark プラグインもあります）。
 
-公開の場に貼る前に匿名化してください。`01 05` パケットにはシリアル番号、
+公開の場に貼る前に匿名化してください。`01 01` の状態更新と `01 05` パケットにはシリアル番号、
 `0b xx` のデュアル接続パケットには MAC アドレスと機器名が含まれます。
 `src/lib/captureSanitizer.ts` の `sanitizeCapture` は、正常なパケットを
 それらの項目だけプレースホルダに置き換えて再エンコードし（チェックサムも

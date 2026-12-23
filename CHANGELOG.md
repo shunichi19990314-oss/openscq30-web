@@ -4,6 +4,8 @@ All notable changes to OpenSCQ30 Web are documented here. Releases are published
 
 ## [Unreleased]
 
+- Fixed the capture sanitizer leaking serial numbers: the `01 01` state update (serial at body offset 16) was not redacted at all, and the `01 05` packet was redacted at the wrong offset (after 4 bytes instead of the 10 dual-firmware bytes), leaving the last 6 serial characters in the output and corrupting the firmware bytes. Sanitized captures now replace the full serial number in both packets (#7).
+
 - Added a "Copy sanitized capture" button to the communication log: it copies only the tx/rx packets with the serial number, MAC addresses and device names redacted (direction marked with `# tx` / `# rx` comments), so a real-device capture can be pasted straight into a public issue (#7).
 
 - Fixed packet IO error handling: a request whose write failed no longer leaves a stale response waiter that could consume the next request's response, and sends after close are rejected instead of being written to a closed connection.
